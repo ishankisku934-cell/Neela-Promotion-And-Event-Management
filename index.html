@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https: http://127.0.0.1:5000 http://localhost:5000; base-uri 'self'; form-action 'self'; object-src 'none';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEELA — Event Management &amp; Offline Promotions</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="./config.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #09090b;
+      --bg-card: #121216;
+      --accent: #ff5500;
+      --accent-hover: #ff6e26;
+    }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-main);
+      color: #f4f4f5;
+    }
+    .font-display { font-family: 'Anton', 'Inter', sans-serif; letter-spacing: 0.025em; }
+    .glass-nav { background: rgba(9, 9, 11, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+    .nav-link.active { color: #ff5500; }
+    @media (min-width: 1024px) { .hero-strip-wrap { transform: rotate(-2.4deg); } }
+    .strip-card { transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease, border-color 0.25s ease; }
+    .strip-card:hover { transform: translateY(-6px) scale(1.02); z-index: 20; border-color: rgba(255, 85, 0, 0.55); box-shadow: 0 18px 40px rgba(255, 85, 0, 0.2); }
+    @keyframes marqueeScroll { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+    .marquee-track { display: flex; width: max-content; animation: marqueeScroll 28s linear infinite; }
+    .marquee-track:hover { animation-play-state: paused; }
+    .tab-active { background: #ff5500; color: #ffffff; border-color: #ff5500; }
+    .input-dark { background: #18181d; border: 1px solid rgba(255, 255, 255, 0.12); color: #ffffff; min-height: 44px; transition: border-color 0.2s, box-shadow 0.2s; }
+    .input-dark:focus { outline: none; border-color: #ff5500; box-shadow: 0 0 0 3px rgba(255, 85, 0, 0.18); }
+    .page-view { animation: pageFade 0.26s ease-out; }
+    @keyframes pageFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .star-btn { transition: transform 0.15s ease, color 0.15s ease; }
+    .star-btn:hover { transform: scale(1.18); }
+    .toast-enter { animation: toastSlide 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes toastSlide { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#ff5500] selection:text-white flex flex-col min-h-screen">
+
+  <!-- Backend Offline Warning Banner (shown only if local Windows server is unreachable) -->
+  <div id="offline-banner" class="hidden bg-red-950/95 border-b border-red-500/40 text-red-200 text-xs py-2 px-4 text-center">
+    Live booking &amp; database server is currently offline. Please try again shortly or reach us via WhatsApp Free Consultancy.
+  </div>
+
+  <!-- Dynamic Admin-Controlled Announcement & Discount Bar (Loaded from MySQL) -->
+  <div id="announcement-bar" class="bg-gradient-to-r from-[#ff5500] via-[#ff6a1a] to-[#e64600] text-white text-xs sm:text-sm font-medium py-2.5 px-3 sm:px-4 text-center relative z-50">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+      <span id="banner-badge" class="bg-black/25 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase">OFFER</span>
+      <span id="banner-text" class="tracking-wide leading-snug">Loading live offers...</span>
+      <button type="button" data-route="event-booking" class="underline underline-offset-4 font-semibold hover:text-black/80 transition">Claim Offer &rarr;</button>
+    </div>
+  </div>
+
+  <!-- Minimalist Responsive Sticky Navigation -->
+  <header class="sticky top-0 z-40 glass-nav border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <button type="button" data-route="home" class="flex items-center gap-2.5 shrink-0 text-left">
+        <div class="w-9 h-9 rounded-xl bg-[#ff5500] flex items-center justify-center font-display text-xl text-white leading-none shadow-lg shadow-[#ff5500]/30">N</div>
+        <div class="leading-tight">
+          <div class="font-bold tracking-wider text-sm text-white uppercase">NEELA</div>
+          <div class="text-[10px] tracking-[0.16em] text-zinc-400 uppercase">Events &amp; Promotions</div>
+        </div>
+      </button>
+
+      <nav class="hidden lg:flex items-center gap-6 text-xs font-semibold tracking-widest uppercase text-zinc-300">
+        <button type="button" data-route="home" class="nav-link active hover:text-white transition py-2">Home</button>
+        <button type="button" data-route="portfolio" class="nav-link hover:text-white transition py-2">Portfolio &amp; Reviews</button>
+        <button type="button" data-route="event-booking" class="nav-link hover:text-white transition py-2">Book Event</button>
+        <button type="button" data-route="neela-promotion" class="nav-link hover:text-[#ff5500] transition py-2">Neela Promotion</button>
+        <button type="button" data-route="track-pay" class="nav-link hover:text-white transition py-2">Track &amp; Pay</button>
+        <button type="button" data-route="write-review" class="nav-link hover:text-white transition py-2">Write Review</button>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button type="button" data-route="event-booking" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#ff5500] hover:bg-[#ff6e26] text-xs font-bold tracking-wider uppercase text-white transition shadow-lg shadow-[#ff5500]/20">
+          Book Now
+        </button>
+        <button id="mobile-menu-btn" type="button" aria-label="Toggle Menu" class="lg:hidden min-h-[42px] min-w-[42px] flex items-center justify-center rounded-lg border border-white/15 text-zinc-200 hover:bg-white/10">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </div>
+
+    <div id="mobile-menu" class="hidden lg:hidden border-t border-white/10 bg-[#0d0d11] px-4 py-4">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-semibold tracking-wider uppercase">
+        <button type="button" data-route="home" class="nav-link active px-3 py-3 rounded-xl bg-white/5 text-left">Home</button>
+        <button type="button" data-route="portfolio" class="nav-link px-3 py-3 rounded-xl bg-white/5 text-zinc-300 text-left">Portfolio &amp; Reviews</button>
+        <button type="button" data-route="event-booking" class="nav-link px-3 py-3 rounded-xl bg-white/5 text-zinc-300 text-left">Book Event</button>
+        <button type="button" data-route="neela-promotion" class="nav-link px-3 py-3 rounded-xl bg-white/5 text-[#ff6e26] text-left">Neela Promotion</button>
+        <button type="button" data-route="track-pay" class="nav-link px-3 py-3 rounded-xl bg-white/5 text-zinc-300 text-left">Track &amp; Pay</button>
+        <button type="button" data-route="write-review" class="nav-link px-3 py-3 rounded-xl bg-white/5 text-zinc-300 text-left">Write Review</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1">
+    <!-- ==================== VIEW 1: HOME LANDING PAGE ==================== -->
+    <div id="view-home" class="page-view">
+      <section class="relative pt-8 pb-14 sm:pt-12 sm:pb-20 overflow-hidden">
+        <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[90vw] max-w-[820px] h-[340px] bg-[#ff5500]/15 blur-[120px] rounded-full"></div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative z-10 mb-8 sm:mb-11">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-[10px] sm:text-[11px] font-semibold tracking-[0.16em] uppercase text-zinc-300 mb-4">
+            <span class="w-2 h-2 rounded-full bg-[#ff5500] animate-pulse"></span>
+            West Bengal&apos;s Premier Event &amp; Offline Promotion Partner
+          </div>
+          <p id="hero-subtitle" class="max-w-2xl mx-auto text-sm sm:text-base text-zinc-400 leading-relaxed px-2">
+            From grand Bengali weddings, Annaprashan &amp; birthdays with budget-smart catering and manpower to high-impact offline product launches and college admission drives.
+          </p>
+        </div>
+
+        <div class="relative py-3 sm:py-6 overflow-hidden">
+          <div class="hero-strip-wrap max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+              <div data-route="portfolio" class="strip-card cursor-pointer relative aspect-[3/4] rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
+                <img src="./assets/img/wedding.jpg" alt="Bengali Wedding Stage Decor" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"></div>
+                <div class="absolute bottom-3 left-3 right-3">
+                  <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#ff5500] text-white mb-1">Weddings</span>
+                  <p class="text-xs font-semibold text-white leading-tight">Heritage Mandap &amp; Reception</p>
+                </div>
+              </div>
+              <div data-route="portfolio" class="strip-card cursor-pointer relative aspect-[3/4] rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
+                <img src="./assets/img/annaprashan.jpg" alt="Annaprashan and Birthday Celebration" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"></div>
+                <div class="absolute bottom-3 left-3 right-3">
+                  <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500 text-black mb-1">Family</span>
+                  <p class="text-xs font-semibold text-white leading-tight">Annaprashan &amp; Birthdays</p>
+                </div>
+              </div>
+              <div data-route="portfolio" class="strip-card cursor-pointer relative aspect-[3/4] rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
+                <img src="./assets/img/catering.jpg" alt="Catering and Event Manpower" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"></div>
+                <div class="absolute bottom-3 left-3 right-3">
+                  <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500 text-black mb-1">Hospitality</span>
+                  <p class="text-xs font-semibold text-white leading-tight">Catering &amp; Trained Staff</p>
+                </div>
+              </div>
+              <div data-route="portfolio" class="strip-card cursor-pointer relative aspect-[3/4] rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
+                <img src="./assets/img/college_promo.jpg" alt="College Admission Roadshow" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"></div>
+                <div class="absolute bottom-3 left-3 right-3">
+                  <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500 text-black mb-1">Admissions</span>
+                  <p class="text-xs font-semibold text-white leading-tight">College Admission Drives</p>
+                </div>
+              </div>
+              <div data-route="portfolio" class="strip-card cursor-pointer relative aspect-[3/4] rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
+                <img src="./assets/img/product_promo.jpg" alt="Offline Mall Product Launch" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"></div>
+                <div class="absolute bottom-3 left-3 right-3">
+                  <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[#ff5500] text-white mb-1">Promotions</span>
+                  <p class="text-xs font-semibold text-white leading-tight">Product Launch &amp; Kiosks</p>
+                </div>
+              </div>
+              <div data-route="portfolio" class="strip-card cursor-pointer relative aspect-[3/4] rounded-xl overflow-hidden border border-white/10 bg-zinc-900">
+                <img src="./assets/img/stage_event.jpg" alt="Outdoor Stage and Cultural Events" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"></div>
+                <div class="absolute bottom-3 left-3 right-3">
+                  <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-fuchsia-500 text-white mb-1">Production</span>
+                  <p class="text-xs font-semibold text-white leading-tight">Stage, Sound &amp; Manpower</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-6 sm:mt-8 border-y border-white/10 py-3.5 bg-black/50 overflow-hidden">
+          <div class="marquee-track items-center gap-8 font-display text-3xl sm:text-5xl lg:text-7xl uppercase text-white">
+            <span>WEDDINGS</span><span class="text-[#ff5500]">&bull;</span>
+            <span>ANNAPRASHAN</span><span class="text-[#ff5500]">&bull;</span>
+            <span>BIRTHDAYS</span><span class="text-[#ff5500]">&bull;</span>
+            <span>NEELA PROMOTIONS</span><span class="text-[#ff5500]">&bull;</span>
+            <span>COLLEGE ADMISSIONS</span><span class="text-[#ff5500]">&bull;</span>
+            <span>CATERING &amp; MANPOWER</span><span class="text-[#ff5500]">&bull;</span>
+            <span>WEDDINGS</span><span class="text-[#ff5500]">&bull;</span>
+            <span>ANNAPRASHAN</span><span class="text-[#ff5500]">&bull;</span>
+            <span>BIRTHDAYS</span><span class="text-[#ff5500]">&bull;</span>
+            <span>NEELA PROMOTIONS</span><span class="text-[#ff5500]">&bull;</span>
+            <span>COLLEGE ADMISSIONS</span><span class="text-[#ff5500]">&bull;</span>
+            <span>CATERING &amp; MANPOWER</span><span class="text-[#ff5500]">&bull;</span>
+          </div>
+        </div>
+
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 mt-8 sm:mt-10 text-center">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <button type="button" data-route="event-booking" class="min-h-[50px] px-5 py-3.5 rounded-xl bg-[#ff5500] hover:bg-[#ff6e26] text-white text-xs font-bold tracking-widest uppercase shadow-xl shadow-[#ff5500]/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="calendar-check" class="w-4 h-4"></i> Book Event
+            </button>
+            <button type="button" data-route="neela-promotion" class="min-h-[50px] px-5 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold tracking-widest uppercase transition flex items-center justify-center gap-2">
+              <i data-lucide="megaphone" class="w-4 h-4 text-[#ff5500]"></i> Neela Promotion
+            </button>
+            <button type="button" data-route="portfolio" class="min-h-[50px] px-5 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-100 text-xs font-bold tracking-widest uppercase transition flex items-center justify-center gap-2">
+              <i data-lucide="images" class="w-4 h-4 text-amber-400"></i> Portfolio &amp; Reviews
+            </button>
+            <button type="button" data-route="track-pay" class="min-h-[50px] px-5 py-3.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold tracking-widest uppercase transition flex items-center justify-center gap-2">
+              <i data-lucide="shield-check" class="w-4 h-4"></i> Track &amp; Pay
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 mt-10 pt-8 border-t border-white/10">
+            <div class="p-4 sm:p-5 rounded-2xl bg-[#121216] border border-white/5">
+              <div class="font-display text-3xl sm:text-4xl text-white">450+</div>
+              <div class="text-xs text-zinc-400 mt-1">Events Delivered in WB</div>
+            </div>
+            <div class="p-4 sm:p-5 rounded-2xl bg-[#121216] border border-white/5">
+              <div class="font-display text-3xl sm:text-4xl text-[#ff5500]">120+</div>
+              <div class="text-xs text-zinc-400 mt-1">Offline Promo Campaigns</div>
+            </div>
+            <div class="p-4 sm:p-5 rounded-2xl bg-[#121216] border border-white/5">
+              <div class="font-display text-3xl sm:text-4xl text-white">25%</div>
+              <div class="text-xs text-zinc-400 mt-1">Avg. Client Budget Saved</div>
+            </div>
+            <div class="p-4 sm:p-5 rounded-2xl bg-[#121216] border border-white/5">
+              <div class="font-display text-3xl sm:text-4xl text-emerald-400">200+</div>
+              <div class="text-xs text-zinc-400 mt-1">Verified Ground Manpower</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TWO CORE DIVISIONS -->
+      <section class="py-14 sm:py-20 border-t border-white/10 bg-[#0c0c0f]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+            <div>
+              <span class="text-xs font-bold tracking-[0.2em] uppercase text-[#ff5500]">What We Do</span>
+              <h2 class="font-display text-3xl sm:text-5xl text-white uppercase mt-2">Two Powerhouse Divisions</h2>
+            </div>
+            <p class="text-sm text-zinc-400 max-w-md">
+              Maximum efficiency at the smartest budget. Every form opens in its own dedicated window and saves securely to our central MySQL server.
+            </p>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6 lg:gap-8">
+            <div class="rounded-2xl bg-[#121216] border border-white/10 p-6 sm:p-8 flex flex-col justify-between hover:border-[#ff5500]/50 transition">
+              <div>
+                <div class="flex items-center justify-between gap-4 mb-5">
+                  <div class="w-12 h-12 rounded-xl bg-[#ff5500]/15 border border-[#ff5500]/30 flex items-center justify-center text-[#ff5500]">
+                    <i data-lucide="sparkles" class="w-6 h-6"></i>
+                  </div>
+                  <span class="text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-white/5 text-zinc-300 border border-white/10">ইভেন্ট ম্যানেজমেন্ট</span>
+                </div>
+                <h3 class="text-xl sm:text-2xl font-bold text-white mb-2.5">Complete Event Management</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed mb-5">
+                  Bengali Weddings (বিয়ে), Annaprashan (অন্নপ্রাশন), Birthdays (জন্মদিন), Receptions, and Cultural or Corporate events with verified caterers and trained manpower.
+                </p>
+                <ul class="space-y-2.5 text-sm text-zinc-300 mb-7">
+                  <li class="flex items-start gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-[#ff5500] shrink-0 mt-0.5"></i><span>Wholesale caterer tie-ups &amp; zero-waste budget planning.</span></li>
+                  <li class="flex items-start gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-[#ff5500] shrink-0 mt-0.5"></i><span>Heritage floral mandap, modern lighting &amp; stage design.</span></li>
+                  <li class="flex items-start gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-[#ff5500] shrink-0 mt-0.5"></i><span>Polite uniformed hospitality staff &amp; on-site floor managers.</span></li>
+                </ul>
+              </div>
+              <button type="button" data-route="event-booking" class="min-h-[46px] inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-white/10 hover:bg-[#ff5500] text-white text-xs font-bold tracking-widest uppercase transition">
+                Open Event Booking Form <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            <div class="rounded-2xl bg-[#121216] border border-white/10 p-6 sm:p-8 flex flex-col justify-between hover:border-[#ff5500]/50 transition">
+              <div>
+                <div class="flex items-center justify-between gap-4 mb-5">
+                  <div class="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                    <i data-lucide="megaphone" class="w-6 h-6"></i>
+                  </div>
+                  <span class="text-[11px] font-bold tracking-wider uppercase px-3 py-1 rounded-full bg-[#ff5500]/15 text-[#ff5500] border border-[#ff5500]/30">নীলা প্রমোশন • Offline BTL</span>
+                </div>
+                <h3 class="text-xl sm:text-2xl font-bold text-white mb-2.5">Neela Offline Promotions</h3>
+                <p class="text-sm text-zinc-400 leading-relaxed mb-5">
+                  High-conversion ground marketing across Kolkata, Howrah, Barasat, Durgapur &amp; Siliguri for new product launches, college admission drives, and brand activations.
+                </p>
+                <ul class="space-y-2.5 text-sm text-zinc-300 mb-7">
+                  <li class="flex items-start gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i><span>College &amp; Institute Admission roadshows &amp; student lead capture.</span></li>
+                  <li class="flex items-start gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i><span>Mall product launch kiosks, live tasting &amp; retail visibility.</span></li>
+                  <li class="flex items-start gap-2.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i><span>Dedicated field promoters with daily photo &amp; footfall reports.</span></li>
+                </ul>
+              </div>
+              <button type="button" data-route="neela-promotion" class="min-h-[46px] inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-[#ff5500] hover:bg-[#ff6e26] text-white text-xs font-bold tracking-widest uppercase transition">
+                Open Neela Promotion Form <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FREE CONSULTANCY & WHATSAPP API CONTACT SECTION -->
+      <section id="consultancy-section" class="py-14 sm:py-20 border-t border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div class="rounded-3xl bg-gradient-to-br from-[#121614] via-[#121216] to-[#19120f] border border-white/10 p-6 sm:p-10 lg:p-12">
+            <div class="grid lg:grid-cols-12 gap-8 items-center">
+              <div class="lg:col-span-6 space-y-4">
+                <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold uppercase tracking-wider">
+                  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> Free Consultancy • Direct WhatsApp
+                </span>
+                <h2 class="font-display text-3xl sm:text-5xl text-white uppercase leading-tight">Need a Free Budget Plan or Promotion Strategy?</h2>
+                <p class="text-sm text-zinc-400 leading-relaxed">
+                  Talk directly with our Event &amp; Offline Promotion planners on WhatsApp. Get instant guidance on catering cost optimization, manpower count, or college admission roadshows — completely free.
+                </p>
+                <div class="grid sm:grid-cols-2 gap-3 pt-2 text-xs">
+                  <div class="p-3.5 rounded-xl bg-black/35 border border-white/10 flex items-center gap-3">
+                    <i data-lucide="phone-call" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                    <div>
+                      <div class="text-zinc-400">WhatsApp Helpline</div>
+                      <div id="contact-wa-display" class="font-bold text-white mt-0.5">+91 98300 12345</div>
+                    </div>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-black/35 border border-white/10 flex items-center gap-3">
+                    <i data-lucide="map-pin" class="w-4 h-4 text-[#ff5500] shrink-0"></i>
+                    <div>
+                      <div class="text-zinc-400">Office &amp; Hours</div>
+                      <div id="contact-office-display" class="font-bold text-white mt-0.5">Salt Lake, Kolkata • 10 AM – 9 PM</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="lg:col-span-6">
+                <div class="p-5 sm:p-7 rounded-2xl bg-[#111115] border border-white/10 space-y-4">
+                  <h3 class="text-base font-bold text-white">Start Free WhatsApp Consultancy</h3>
+                  <div class="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Your Name</label>
+                      <input id="wa-client-name" type="text" placeholder="e.g. Rakesh Mondal" class="input-dark w-full rounded-xl px-3.5 py-2.5 text-sm" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Consultancy Topic</label>
+                      <select id="wa-topic" class="input-dark w-full rounded-xl px-3.5 py-2.5 text-sm">
+                        <option value="Event Management (Wedding / Birthday / Annaprashan)">Event Management</option>
+                        <option value="Neela Offline Promotion (Product / College Admission)">Neela Offline Promotion</option>
+                        <option value="Catering & Trained Manpower Quote">Catering &amp; Manpower</option>
+                        <option value="Free Budget Planning">Free Budget Planning</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Quick Question (Optional)</label>
+                    <textarea id="wa-message" rows="2" placeholder="Tell us your event date, guest count, or promotion city..." class="input-dark w-full rounded-xl px-3.5 py-2.5 text-sm"></textarea>
+                  </div>
+                  <button id="wa-launch-btn" type="button" class="min-h-[48px] w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs sm:text-sm uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+                    <i data-lucide="message-circle" class="w-4 h-4"></i> Chat on WhatsApp Now (Free)
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 2: DEDICATED PORTFOLIO & VERIFIED REVIEWS WINDOW ==================== -->
+    <div id="view-portfolio" class="page-view hidden py-10 sm:py-16">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <button type="button" data-route="home" class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-400 hover:text-white mb-6 transition">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Home
+        </button>
+
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-10">
+          <div>
+            <span class="text-xs font-bold tracking-[0.2em] uppercase text-[#ff5500]">Our Portfolio</span>
+            <h1 class="font-display text-4xl sm:text-5xl text-white uppercase mt-2">How We Deliver Results</h1>
+            <p class="text-sm text-zinc-400 mt-2 max-w-xl">Live portfolio showcase &amp; verified client reviews synced from our central database.</p>
+          </div>
+          <div id="portfolio-filters" class="flex flex-wrap gap-2">
+            <button type="button" data-filter="all" class="portfolio-filter-btn px-4 py-2 rounded-full text-xs font-semibold border border-white/15 tab-active transition">All Work</button>
+            <button type="button" data-filter="Event Management" class="portfolio-filter-btn px-4 py-2 rounded-full text-xs font-semibold border border-white/15 text-zinc-300 hover:border-white/40 transition">Events &amp; Weddings</button>
+            <button type="button" data-filter="Catering & Manpower" class="portfolio-filter-btn px-4 py-2 rounded-full text-xs font-semibold border border-white/15 text-zinc-300 hover:border-white/40 transition">Catering &amp; Manpower</button>
+            <button type="button" data-filter="Neela Promotion" class="portfolio-filter-btn px-4 py-2 rounded-full text-xs font-semibold border border-white/15 text-zinc-300 hover:border-white/40 transition">Neela Promotions</button>
+          </div>
+        </div>
+
+        <div id="portfolio-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+
+        <!-- VERIFIED CLIENT REVIEWS SECTION -->
+        <div class="mt-16 sm:mt-24 pt-12 border-t border-white/10">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+            <div>
+              <span class="text-xs font-bold tracking-[0.2em] uppercase text-emerald-400">100% Verified Clients Only</span>
+              <h2 class="font-display text-3xl sm:text-5xl text-white uppercase mt-2">Client Reviews &amp; Experience</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-[#15151a] border border-white/10">
+                <span id="avg-rating-num" class="font-display text-2xl text-amber-400">5.0</span>
+                <div class="text-xs leading-tight">
+                  <div class="text-amber-400">★★★★★</div>
+                  <div id="review-count-label" class="text-zinc-400">Loading reviews...</div>
+                </div>
+              </div>
+              <button type="button" data-route="write-review" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#ff5500] hover:bg-[#ff6e26] text-white text-xs font-bold uppercase tracking-wider transition inline-flex items-center gap-2">
+                <i data-lucide="pen-line" class="w-4 h-4"></i> Write a Review
+              </button>
+            </div>
+          </div>
+
+          <div id="reviews-list" class="grid md:grid-cols-2 gap-5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3: DEDICATED EVENT BOOKING WINDOW ==================== -->
+    <div id="view-event-booking" class="page-view hidden py-10 sm:py-16">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between gap-4 mb-6">
+          <button type="button" data-route="home" class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-400 hover:text-white transition">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Home
+          </button>
+          <button type="button" data-route="neela-promotion" class="text-xs font-semibold text-[#ff6e26] hover:underline">Switch to Neela Promotion &rarr;</button>
+        </div>
+
+        <div class="rounded-3xl bg-[#121216] border border-white/10 p-6 sm:p-10 shadow-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-6 mb-7 border-b border-white/10">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#ff5500]">Dedicated Booking Window</span>
+              <h1 class="font-display text-3xl sm:text-4xl text-white uppercase mt-1">Event Management Request</h1>
+              <p class="text-xs text-zinc-400 mt-1">Wedding, Birthday, Annaprashan, Catering, Decor &amp; Manpower.</p>
+            </div>
+          </div>
+
+          <form id="event-form" class="space-y-5">
+            <div class="grid sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Your Full Name *</label>
+                <input type="text" name="clientName" required placeholder="e.g. Subhajit Banerjee" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Phone / WhatsApp *</label>
+                <input type="tel" name="phone" required placeholder="+91 98300 XXXXX" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Email Address</label>
+                <input type="email" name="email" placeholder="you@example.com" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Event Type *</label>
+                <select name="eventType" required class="input-dark w-full rounded-xl px-4 py-3 text-sm">
+                  <option value="Bengali Wedding">Bengali Wedding (বিয়ে)</option>
+                  <option value="Annaprashan">Annaprashan (অন্নপ্রাশন)</option>
+                  <option value="Birthday Celebration">Birthday Party (জন্মদিন)</option>
+                  <option value="Wedding Reception">Wedding Reception (বৌভাত)</option>
+                  <option value="Corporate / Cultural Event">Corporate / Cultural Event</option>
+                  <option value="Other Celebration">Other Occasion</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Event Date *</label>
+                <input type="date" name="eventDate" required class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Expected Guests *</label>
+                <input type="number" name="guests" required min="10" placeholder="e.g. 250" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Venue / City Location *</label>
+                <input type="text" name="venue" required placeholder="e.g. Salt Lake / Behala / Howrah" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Target Budget (INR ₹) *</label>
+                <input type="number" name="budget" required min="5000" step="1000" placeholder="e.g. 150000" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 mb-2">Services Required</label>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                <label class="flex items-center gap-2 p-3 rounded-xl bg-[#18181d] border border-white/10 cursor-pointer"><input type="checkbox" name="services" value="Full Event Planning" checked class="accent-[#ff5500]" /> Full Event Planning</label>
+                <label class="flex items-center gap-2 p-3 rounded-xl bg-[#18181d] border border-white/10 cursor-pointer"><input type="checkbox" name="services" value="Catering Arrangement" checked class="accent-[#ff5500]" /> Catering Arrangement</label>
+                <label class="flex items-center gap-2 p-3 rounded-xl bg-[#18181d] border border-white/10 cursor-pointer"><input type="checkbox" name="services" value="Floral & Stage Decor" class="accent-[#ff5500]" /> Floral &amp; Stage Decor</label>
+                <label class="flex items-center gap-2 p-3 rounded-xl bg-[#18181d] border border-white/10 cursor-pointer"><input type="checkbox" name="services" value="Trained Manpower" checked class="accent-[#ff5500]" /> Trained Manpower</label>
+                <label class="flex items-center gap-2 p-3 rounded-xl bg-[#18181d] border border-white/10 cursor-pointer"><input type="checkbox" name="services" value="Sound & Lighting" class="accent-[#ff5500]" /> Sound &amp; Lighting</label>
+                <label class="flex items-center gap-2 p-3 rounded-xl bg-[#18181d] border border-white/10 cursor-pointer"><input type="checkbox" name="services" value="Photography & Video" class="accent-[#ff5500]" /> Photo &amp; Video</label>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Event Details &amp; Budget Priorities</label>
+              <textarea name="details" rows="3" placeholder="Tell us your menu preference, theme, or budget priorities..." class="input-dark w-full rounded-xl px-4 py-3 text-sm"></textarea>
+            </div>
+
+            <button type="submit" class="min-h-[50px] w-full py-4 rounded-xl bg-[#ff5500] hover:bg-[#ff6e26] text-white font-bold text-xs sm:text-sm uppercase tracking-widest shadow-lg shadow-[#ff5500]/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="send" class="w-4 h-4"></i> Submit Event Request for Approval
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 4: DEDICATED NEELA PROMOTION WINDOW ==================== -->
+    <div id="view-neela-promotion" class="page-view hidden py-10 sm:py-16">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between gap-4 mb-6">
+          <button type="button" data-route="home" class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-400 hover:text-white transition">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Home
+          </button>
+          <button type="button" data-route="event-booking" class="text-xs font-semibold text-zinc-300 hover:text-white hover:underline">Switch to Event Booking &rarr;</button>
+        </div>
+
+        <div class="rounded-3xl bg-[#121216] border border-white/10 p-6 sm:p-10 shadow-2xl">
+          <div class="pb-6 mb-7 border-b border-white/10">
+            <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">Dedicated Offline BTL Window</span>
+            <h1 class="font-display text-3xl sm:text-4xl text-white uppercase mt-1">Neela Promotion Campaign Brief</h1>
+            <p class="text-xs text-zinc-400 mt-1">New Product Launch, College Admission Drives, Roadshows &amp; Field Manpower.</p>
+          </div>
+
+          <form id="promotion-form" class="space-y-5">
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Brand / College / Organization Name *</label>
+                <input type="text" name="brandName" required placeholder="e.g. Bengal Institute of Engineering" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Contact Person Name *</label>
+                <input type="text" name="contactPerson" required placeholder="e.g. Sourav Das" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Phone / WhatsApp *</label>
+                <input type="tel" name="phone" required placeholder="+91 98300 XXXXX" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Official Email</label>
+                <input type="email" name="email" placeholder="marketing@brand.in" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Promotion Category *</label>
+                <select name="category" required class="input-dark w-full rounded-xl px-4 py-3 text-sm">
+                  <option value="College & Admission Drive">College &amp; Admission Drive</option>
+                  <option value="New Product Launch">New Product Launch</option>
+                  <option value="Mall Activation & Sampling">Mall Activation &amp; Sampling</option>
+                  <option value="Roadshow & Canopy Stall">Roadshow &amp; Canopy Stall</option>
+                  <option value="Door-to-Door & Local Activation">Door-to-Door &amp; Local Activation</option>
+                  <option value="Other Offline Promotion">Other Offline Promotion</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Primary Objective (প্রমোশনের মূল উদ্দেশ্য) *</label>
+              <input type="text" name="objective" required placeholder="e.g. Collect 500+ student admission leads" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+            </div>
+
+            <div class="grid sm:grid-cols-4 gap-4">
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Target Areas / Cities *</label>
+                <input type="text" name="locations" required placeholder="e.g. Kolkata, Howrah, Barasat, Durgapur" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Start Date *</label>
+                <input type="date" name="startDate" required class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Duration (Days) *</label>
+                <input type="number" name="durationDays" required min="1" value="7" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Promoters / Manpower Needed *</label>
+                <input type="number" name="manpower" required min="1" value="10" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Campaign Budget (INR ₹) *</label>
+                <input type="number" name="budget" required min="5000" step="1000" placeholder="e.g. 120000" class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Campaign Execution Details</label>
+              <textarea name="details" rows="3" placeholder="Mention canopy stalls, flyers, audio vans, uniform requirements..." class="input-dark w-full rounded-xl px-4 py-3 text-sm"></textarea>
+            </div>
+
+            <button type="submit" class="min-h-[50px] w-full py-4 rounded-xl bg-[#ff5500] hover:bg-[#ff6e26] text-white font-bold text-xs sm:text-sm uppercase tracking-widest shadow-lg shadow-[#ff5500]/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="rocket" class="w-4 h-4"></i> Submit Neela Promotion Request
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 5: TRACK, PAY & PDF RECEIPT WINDOW ==================== -->
+    <div id="view-track-pay" class="page-view hidden py-10 sm:py-16">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <button type="button" data-route="home" class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-400 hover:text-white mb-6 transition">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Home
+        </button>
+
+        <div class="rounded-3xl bg-[#121216] border border-white/10 p-6 sm:p-10 shadow-2xl">
+          <div class="mb-7">
+            <span class="text-xs font-bold tracking-[0.2em] uppercase text-emerald-400">Client Portal</span>
+            <h1 class="font-display text-3xl sm:text-5xl text-white uppercase mt-1">Track Approval, Pay &amp; Get PDF Receipt</h1>
+            <p class="text-sm text-zinc-400 mt-2">Enter your Request ID. Once Admin approves your quote, submit your payment UTR; after Admin verifies the payment, your PDF Receipt &amp; private Registration Number unlock here.</p>
+          </div>
+
+          <form id="track-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+            <input id="track-input" type="text" required placeholder="Request ID (e.g. EVT-2026-123456)" class="input-dark sm:col-span-5 rounded-xl px-4 py-3.5 text-sm uppercase tracking-wider" />
+            <input id="track-token-input" type="text" required placeholder="Private Tracking Token" class="input-dark sm:col-span-5 rounded-xl px-4 py-3.5 text-sm font-mono uppercase tracking-wider" />
+            <button type="submit" class="sm:col-span-2 min-h-[48px] px-5 py-3.5 rounded-xl bg-[#ff5500] hover:bg-[#ff6e26] text-white font-bold text-xs uppercase tracking-widest transition shrink-0">
+              Check Status
+            </button>
+          </form>
+
+          <div id="track-result" class="mt-7 hidden"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 6: VERIFIED REVIEW WINDOW ==================== -->
+    <div id="view-write-review" class="page-view hidden py-10 sm:py-16">
+      <div class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between gap-4 mb-6">
+          <button type="button" data-route="portfolio" class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-400 hover:text-white transition">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Portfolio &amp; Reviews
+          </button>
+          <button type="button" data-route="track-pay" class="text-xs font-semibold text-emerald-400 hover:underline">Get Receipt PDF &rarr;</button>
+        </div>
+
+        <div class="rounded-3xl bg-[#121216] border border-white/10 p-6 sm:p-10 shadow-2xl">
+          <div class="flex items-center gap-3.5 pb-6 mb-6 border-b border-white/10">
+            <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+              <i data-lucide="shield-check" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-400">Verified Client Only</span>
+              <h1 class="font-display text-3xl text-white uppercase mt-0.5">Write a Verified Review</h1>
+            </div>
+          </div>
+
+          <div id="reg-verify-box" class="space-y-4">
+            <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+              Only clients whose payment has been verified and who received an <strong>Official PDF Receipt</strong> can submit feedback. Enter your private <strong>Registration Number</strong> below. (It is strictly used for verification and never displayed publicly.)
+            </p>
+            <form id="verify-reg-form" class="flex flex-col sm:flex-row gap-3">
+              <input id="reg-input" type="text" required placeholder="e.g. REG-NEELA-A1B2C3" class="input-dark flex-1 rounded-xl px-4 py-3 text-sm font-mono uppercase tracking-wider" />
+              <button type="submit" class="min-h-[46px] px-6 py-3 rounded-xl bg-[#ff5500] hover:bg-[#ff6e26] text-white font-bold text-xs uppercase tracking-widest transition shrink-0">
+                Verify Number
+              </button>
+            </form>
+            <div id="reg-error" class="hidden p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-300"></div>
+          </div>
+
+          <form id="review-form" class="hidden space-y-4 mt-2">
+            <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 flex items-center justify-between gap-2">
+              <span><strong>✓ Service Verified!</strong> Your Registration Number remains strictly private.</span>
+              <button id="change-reg-btn" type="button" class="underline text-zinc-300 hover:text-white shrink-0">Change</button>
+            </div>
+            <input type="hidden" id="verified-reg-hidden" name="regNo" />
+
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Your Display Name *</label>
+              <input id="rev-name" type="text" name="reviewerName" required class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+            </div>
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Service Taken</label>
+                <input id="rev-service" type="text" name="serviceType" readonly class="input-dark w-full rounded-xl px-4 py-3 text-sm text-zinc-400" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Event / Campaign</label>
+                <input id="rev-event" type="text" name="eventTitle" required class="input-dark w-full rounded-xl px-4 py-3 text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Your Rating *</label>
+              <div id="star-picker" class="flex items-center gap-1.5">
+                <button type="button" data-star="1" class="star-btn text-3xl text-amber-400">★</button>
+                <button type="button" data-star="2" class="star-btn text-3xl text-amber-400">★</button>
+                <button type="button" data-star="3" class="star-btn text-3xl text-amber-400">★</button>
+                <button type="button" data-star="4" class="star-btn text-3xl text-amber-400">★</button>
+                <button type="button" data-star="5" class="star-btn text-3xl text-amber-400">★</button>
+                <span id="star-label" class="ml-2 text-xs text-zinc-400 font-medium">5 / 5 Excellent</span>
+              </div>
+              <input type="hidden" id="rating-value" name="rating" value="5" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-zinc-300 mb-1.5">Share Your Detailed Experience *</label>
+              <textarea name="comment" required minlength="8" rows="4" placeholder="How was our planning, catering, manpower, or promotion execution?" class="input-dark w-full rounded-xl px-4 py-3 text-sm"></textarea>
+            </div>
+
+            <button type="submit" class="min-h-[50px] w-full py-3.5 rounded-xl bg-[#ff5500] hover:bg-[#ff6e26] text-white font-bold text-xs uppercase tracking-widest transition">
+              Submit Verified Review
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-white/10 py-8 bg-black mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+      <div class="flex items-center gap-2.5">
+        <div class="w-7 h-7 rounded-md bg-[#ff5500] flex items-center justify-center font-display text-white">N</div>
+        <span class="text-zinc-300 font-semibold">NEELA Events &amp; Offline Promotions</span>
+        <span class="hidden sm:inline">&bull; Kolkata &amp; West Bengal</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-5">
+        <button type="button" data-route="home" class="hover:text-white transition">Home</button>
+        <button type="button" data-route="portfolio" class="hover:text-white transition">Portfolio &amp; Reviews</button>
+        <button type="button" data-route="event-booking" class="hover:text-white transition">Book Event</button>
+        <button type="button" data-route="neela-promotion" class="hover:text-white transition">Neela Promotion</button>
+        <button type="button" data-route="track-pay" class="hover:text-white transition">Track &amp; Pay</button>
+      </div>
+    </div>
+  </footer>
+
+  <button id="floating-wa-btn" type="button" title="Free WhatsApp Consultancy" class="fixed bottom-5 left-5 z-40 px-4 py-3 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs shadow-2xl shadow-emerald-500/30 flex items-center gap-2 transition">
+    <i data-lucide="message-circle" class="w-5 h-5"></i>
+    <span class="hidden sm:inline">Free Consultancy</span>
+  </button>
+
+  <!-- LIGHTBOX MODAL -->
+  <div id="lightbox-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#121216] border border-white/15 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl">
+      <div class="relative aspect-video bg-black">
+        <img id="lb-img" src="" alt="" class="w-full h-full object-cover" />
+        <button id="lb-close" type="button" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/70 text-white hover:bg-[#ff5500] flex items-center justify-center transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-6">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span id="lb-cat" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded bg-[#ff5500]/15 text-[#ff5500]"></span>
+          <span id="lb-loc" class="text-xs text-zinc-400"></span>
+        </div>
+        <h3 id="lb-title" class="text-xl font-bold text-white"></h3>
+        <p id="lb-desc" class="text-sm text-zinc-400 mt-2"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAYMENT UTR MODAL -->
+  <div id="payment-modal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#121216] border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-white">Submit Approved Payment UTR</h3>
+        <button id="pay-close" type="button" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="pay-summary" class="p-4 rounded-xl bg-white/5 border border-white/10 text-xs space-y-1.5 mb-5"></div>
+      <div class="p-4 rounded-xl bg-white text-black text-center mb-4">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-600 mb-2">Pay via UPI ID (Never share UPI PIN/OTP)</div>
+        <div class="font-mono text-sm font-bold text-zinc-900">neela.events@okaxis</div>
+      </div>
+      <form id="confirm-pay-form" class="space-y-3">
+        <input type="hidden" id="pay-req-id" />
+        <input type="hidden" id="pay-amount" />
+        <div>
+          <label class="block text-xs font-semibold text-zinc-300 mb-1">Enter UPI / Bank UTR Reference Number *</label>
+          <input id="pay-utr" type="text" required minlength="6" placeholder="e.g. UPI43591287410" class="input-dark w-full rounded-xl px-3.5 py-2.5 text-sm font-mono" />
+        </div>
+        <button type="submit" class="min-h-[46px] w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs uppercase tracking-widest transition">
+          Submit UTR for Admin Verification
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 max-w-sm"></div>
+
+  <script>
+    (function () {
+      const API_BASE = ((window.NEELA_CONFIG && window.NEELA_CONFIG.API_BASE_URL) || '').replace(/\/$/, '');
+      const VALID_ROUTES = ['home', 'portfolio', 'event-booking', 'neela-promotion', 'track-pay', 'write-review'];
+
+      let liveSettings = {
+        bannerActive: true,
+        discountBadge: 'OFFER',
+        announcementText: 'Welcome to NEELA Events & Offline Promotions',
+        whatsappApiBase: 'https://api.whatsapp.com/send?phone=919830012345',
+        whatsappDisplay: '+91 98300 12345',
+        whatsappDefaultText: 'Hello NEELA Team, I would like a free consultancy.',
+        officeInfo: 'Salt Lake, Kolkata • 10 AM – 9 PM'
+      };
+      let portfolioItems = [];
+      let currentReviewToken = '';
+      let currentFilter = 'all';
+
+      function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+      function fmtINR(n) { return '₹' + Number(n || 0).toLocaleString('en-IN'); }
+      function resolveImg(url) {
+        if (!url) return './assets/img/wedding.jpg';
+        if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
+        if (url.startsWith('/uploads/')) return `${API_BASE}${url}`;
+        return url;
+      }
+      function showToast(msg, type) {
+        const box = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        el.className = `toast-enter ${type === 'error' ? 'bg-red-600' : 'bg-emerald-600'} text-white px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium`;
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 4500);
+      }
+
+      async function apiFetch(path, options = {}) {
+        const res = await fetch(`${API_BASE}${path}`, {
+          headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+          ...options
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Request failed.');
+        return data;
+      }
+
+      function navigateTo(route) {
+        const target = VALID_ROUTES.includes(route) ? route : 'home';
+        document.querySelectorAll('.page-view').forEach(v => v.classList.add('hidden'));
+        document.getElementById('view-' + target).classList.remove('hidden');
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.toggle('active', l.dataset.route === target));
+        document.getElementById('mobile-menu').classList.add('hidden');
+        try { window.location.hash = '#/' + target; } catch (e) {}
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (target === 'portfolio') {
+          loadPortfolio();
+          loadReviews();
+        }
+      }
+
+      document.querySelectorAll('[data-route]').forEach(el => el.addEventListener('click', () => navigateTo(el.dataset.route)));
+      document.getElementById('mobile-menu-btn').addEventListener('click', () => document.getElementById('mobile-menu').classList.toggle('hidden'));
+      window.addEventListener('hashchange', () => {
+        const h = (window.location.hash || '').replace('#/', '').trim();
+        if (VALID_ROUTES.includes(h)) navigateTo(h);
+      });
+
+      async function loadSettings() {
+        try {
+          const { settings } = await apiFetch('/api/public/settings');
+          if (settings) liveSettings = Object.assign(liveSettings, settings);
+          document.getElementById('offline-banner').classList.add('hidden');
+        } catch (err) {
+          document.getElementById('offline-banner').classList.remove('hidden');
+        }
+        const bar = document.getElementById('announcement-bar');
+        if (liveSettings.bannerActive) {
+          bar.classList.remove('hidden');
+          document.getElementById('banner-badge').textContent = liveSettings.discountBadge || 'OFFER';
+          document.getElementById('banner-text').textContent = liveSettings.announcementText || '';
+        } else {
+          bar.classList.add('hidden');
+        }
+        if (liveSettings.heroSubtitle) document.getElementById('hero-subtitle').textContent = liveSettings.heroSubtitle;
+        document.getElementById('contact-wa-display').textContent = liveSettings.whatsappDisplay || '+91 98300 12345';
+        document.getElementById('contact-office-display').textContent = liveSettings.officeInfo || 'Salt Lake, Kolkata';
+      }
+
+      function openWhatsApp(customText) {
+        const base = (liveSettings.whatsappApiBase || 'https://api.whatsapp.com/send?phone=919830012345').trim();
+        const msg = customText || liveSettings.whatsappDefaultText || 'Hello NEELA Team, I need a free consultancy.';
+        const sep = base.includes('?') ? '&' : '?';
+        window.open(`${base}${sep}text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+      }
+      document.getElementById('wa-launch-btn').addEventListener('click', () => {
+        const name = document.getElementById('wa-client-name').value.trim();
+        const topic = document.getElementById('wa-topic').value;
+        const note = document.getElementById('wa-message').value.trim();
+        openWhatsApp(`Hello NEELA Team!${name ? ' My name is ' + name + '.' : ''} Free Consultancy topic: ${topic}.${note ? ' Details: ' + note : ''}`);
+      });
+      document.getElementById('floating-wa-btn').addEventListener('click', () => openWhatsApp());
+
+      async function loadPortfolio() {
+        const grid = document.getElementById('portfolio-grid');
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-zinc-400 text-sm">Loading portfolio...</div>`;
+        try {
+          const { data } = await apiFetch('/api/public/portfolio');
+          portfolioItems = data || [];
+          renderPortfolio();
+        } catch (err) {
+          grid.innerHTML = `<div class="col-span-full text-center py-10 text-red-300 text-sm">Unable to reach backend server. Please try again shortly.</div>`;
+        }
+      }
+
+      function renderPortfolio() {
+        const grid = document.getElementById('portfolio-grid');
+        const items = currentFilter === 'all' ? portfolioItems : portfolioItems.filter(p => p.category === currentFilter);
+        if (!items.length) {
+          grid.innerHTML = `<div class="col-span-full text-center py-12 text-zinc-500 text-sm">No portfolio items in this category yet.</div>`;
+          return;
+        }
+        grid.innerHTML = items.map(item => `
+          <article data-port-id="${esc(item.id)}" class="port-card group rounded-2xl overflow-hidden bg-[#121216] border border-white/10 hover:border-[#ff5500]/60 transition cursor-pointer flex flex-col">
+            <div class="relative aspect-[4/3] overflow-hidden bg-zinc-900">
+              <img src="${esc(resolveImg(item.img))}" alt="${esc(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
+              <span class="absolute top-3 left-3 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-black/70 text-white border border-white/15">${esc(item.category)}</span>
+              <span class="absolute bottom-3 left-3 text-[11px] font-semibold text-amber-300">${esc(item.stat || '')}</span>
+            </div>
+            <div class="p-5 flex-1 flex flex-col justify-between">
+              <div>
+                <h3 class="text-base font-bold text-white group-hover:text-[#ff5500] transition">${esc(item.title)}</h3>
+                <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">${esc(item.desc)}</p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between text-[11px] text-zinc-400">
+                <span>${esc(item.location || 'West Bengal')}</span>
+                <span class="text-[#ff5500] font-semibold">Inspect Work &rarr;</span>
+              </div>
+            </div>
+          </article>
+        `).join('');
+
+        grid.querySelectorAll('.port-card').forEach(card => {
+          card.addEventListener('click', () => {
+            const found = portfolioItems.find(p => String(p.id) === card.dataset.portId);
+            if (!found) return;
+            document.getElementById('lb-img').src = resolveImg(found.img);
+            document.getElementById('lb-cat').textContent = found.category;
+            document.getElementById('lb-loc').textContent = (found.location || '') + (found.stat ? ' • ' + found.stat : '');
+            document.getElementById('lb-title').textContent = found.title;
+            document.getElementById('lb-desc').textContent = found.desc;
+            document.getElementById('lightbox-modal').classList.remove('hidden');
+          });
+        });
+      }
+
+      document.querySelectorAll('.portfolio-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentFilter = btn.dataset.filter;
+          document.querySelectorAll('.portfolio-filter-btn').forEach(b => { b.classList.remove('tab-active'); b.classList.add('text-zinc-300'); });
+          btn.classList.add('tab-active'); btn.classList.remove('text-zinc-300');
+          renderPortfolio();
+        });
+      });
+      document.getElementById('lb-close').addEventListener('click', () => document.getElementById('lightbox-modal').classList.add('hidden'));
+
+      async function loadReviews() {
+        const list = document.getElementById('reviews-list');
+        try {
+          const { data } = await apiFetch('/api/public/reviews');
+          const reviews = data || [];
+          const avg = reviews.length ? (reviews.reduce((s, r) => s + Number(r.rating || 5), 0) / reviews.length).toFixed(1) : '5.0';
+          document.getElementById('avg-rating-num').textContent = avg;
+          document.getElementById('review-count-label').textContent = `${reviews.length} verified review${reviews.length === 1 ? '' : 's'}`;
+          if (!reviews.length) {
+            list.innerHTML = `<div class="col-span-full p-8 rounded-2xl bg-[#121216] border border-white/10 text-center text-sm text-zinc-400">No verified reviews published yet.</div>`;
+            return;
+          }
+          list.innerHTML = reviews.map(r => {
+            const stars = '★'.repeat(Math.max(1, Math.min(5, Number(r.rating)))) + '☆'.repeat(5 - Math.max(1, Math.min(5, Number(r.rating))));
+            const badgeClass = r.serviceType === 'Neela Promotion' ? 'bg-sky-500/15 text-sky-400 border-sky-500/30' : 'bg-[#ff5500]/15 text-[#ff5500] border-[#ff5500]/30';
+            return `
+              <div class="p-5 sm:p-6 rounded-2xl bg-[#121216] border border-white/10 flex flex-col justify-between">
+                <div>
+                  <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <h4 class="text-sm font-bold text-white">${esc(r.clientName)}</h4>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">✓ Verified Client</span>
+                      </div>
+                      <div class="text-xs text-zinc-400 mt-0.5">${esc(r.eventTitle)} &bull; ${esc(r.submittedAt)}</div>
+                    </div>
+                    <span class="text-amber-400 text-sm">${stars}</span>
+                  </div>
+                  <p class="text-sm text-zinc-300 leading-relaxed">"${esc(r.comment)}"</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border ${badgeClass}">${esc(r.serviceType)}</span>
+                  <span class="text-[11px] text-zinc-500">Verified Service Purchase</span>
+                </div>
+              </div>`;
+          }).join('');
+        } catch (err) {
+          list.innerHTML = `<div class="col-span-full p-6 rounded-2xl bg-red-500/10 border border-red-500/30 text-center text-xs text-red-300">Could not load reviews (backend offline).</div>`;
+        }
+      }
+
+      // Event Booking Submit -> MySQL API
+      document.getElementById('event-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        try {
+          const res = await apiFetch('/api/public/events', {
+            method: 'POST',
+            body: JSON.stringify({
+              clientName: fd.get('clientName'), phone: fd.get('phone'), email: fd.get('email'),
+              eventType: fd.get('eventType'), eventDate: fd.get('eventDate'), venue: fd.get('venue'),
+              guests: Number(fd.get('guests')), services: fd.getAll('services'), budget: Number(fd.get('budget')), details: fd.get('details')
+            })
+          });
+          e.target.reset();
+          showToast(`Event Request ${res.requestCode} saved! Opening Track & Pay...`);
+          navigateTo('track-pay');
+          document.getElementById('track-input').value = res.requestCode;
+          document.getElementById('track-token-input').value = res.trackingToken || '';
+          lookupRequest(res.requestCode, res.trackingToken);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      // Promotion Request Submit -> MySQL API
+      document.getElementById('promotion-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        try {
+          const res = await apiFetch('/api/public/promotions', {
+            method: 'POST',
+            body: JSON.stringify({
+              brandName: fd.get('brandName'), contactPerson: fd.get('contactPerson'), phone: fd.get('phone'), email: fd.get('email'),
+              category: fd.get('category'), objective: fd.get('objective'), locations: fd.get('locations'), startDate: fd.get('startDate'),
+              durationDays: Number(fd.get('durationDays')), manpower: Number(fd.get('manpower')), budget: Number(fd.get('budget')), details: fd.get('details')
+            })
+          });
+          e.target.reset();
+          showToast(`Promotion Request ${res.requestCode} saved! Opening Track & Pay...`);
+          navigateTo('track-pay');
+          document.getElementById('track-input').value = res.requestCode;
+          document.getElementById('track-token-input').value = res.trackingToken || '';
+          lookupRequest(res.requestCode, res.trackingToken);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      function downloadReceiptPDF(item, type) {
+        if (!window.jspdf || !window.jspdf.jsPDF) { showToast('PDF engine loading...', 'error'); return; }
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+        const w = doc.internal.pageSize.getWidth();
+        doc.setFillColor(18, 18, 22); doc.rect(0, 0, w, 96, 'F');
+        doc.setFillColor(255, 85, 0); doc.rect(0, 92, w, 4, 'F');
+        doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(22);
+        doc.text('NEELA EVENTS & PROMOTIONS', 44, 46);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(210, 210, 215);
+        doc.text('Official Verified Payment Receipt & Service Scope Document  |  Kolkata, West Bengal', 44, 68);
+
+        let y = 126;
+        doc.setTextColor(20, 20, 25); doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+        doc.text('PAYMENT & BOOKING CONFIRMATION', 44, y); y += 20;
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+        const clientTitle = type === 'event' ? item.clientName : `${item.brandName} (Attn: ${item.contactPerson})`;
+        const serviceTitle = type === 'event' ? `Event Management — ${item.eventType}` : `Neela Offline Promotion — ${item.category}`;
+        [
+          `Booking Request ID: ${item.id}     |     Payment Status: ${item.paymentStatus || 'Verified'}`,
+          `Client / Organization: ${clientTitle}`,
+          `Service Division: ${serviceTitle}`,
+          `Approved Quote: INR ${Number(item.approvedQuote).toLocaleString('en-IN')}     |     Status: ${item.paymentStatus}`,
+          `Date Issued: ${new Date().toISOString().slice(0, 10)}`
+        ].forEach(line => { doc.text(line, 44, y); y += 17; });
+
+        y += 14;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(12);
+        doc.text('DETAILED SERVICE SCOPE & CLIENT REQUIREMENTS', 44, y); y += 18;
+        const scope = type === 'event'
+          ? `This official receipt confirms that ${item.clientName} has booked NEELA Events & Promotions for "${item.eventType}" scheduled on ${item.eventDate} at ${item.venue} for approximately ${item.guests} guests. Included services: ${item.services}. Recorded client priorities: "${item.details || 'Full budget-optimized event execution with dedicated hospitality manpower.'}". Approved quote: INR ${Number(item.approvedQuote).toLocaleString('en-IN')}.`
+          : `This official receipt confirms that ${item.brandName} (${item.contactPerson}) has commissioned NEELA Offline Promotions for a "${item.category}" campaign starting ${item.startDate} for ${item.durationDays} days across ${item.locations} with ${item.manpower} promoters. Objective: "${item.objective}". Specifications: "${item.details || 'Full offline campaign with daily reporting.'}". Approved quote: INR ${Number(item.approvedQuote).toLocaleString('en-IN')}.`;
+
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(45, 45, 52);
+        const splitText = doc.splitTextToSize(scope, w - 88);
+        doc.text(splitText, 44, y);
+        y += splitText.length * 15 + 24;
+
+        doc.setFillColor(255, 244, 238); doc.setDrawColor(255, 85, 0); doc.setLineWidth(1.5);
+        doc.roundedRect(44, y, w - 88, 96, 8, 8, 'FD');
+        doc.setTextColor(180, 50, 0); doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+        doc.text('PRIVATE VERIFIED CLIENT REGISTRATION NUMBER (FOR REVIEWS)', 60, y + 26);
+        doc.setTextColor(15, 15, 20); doc.setFont('courier', 'bold'); doc.setFontSize(20);
+        doc.text(item.registrationNo || 'PENDING', 60, y + 54);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(70, 70, 80);
+        doc.text('Enter this code in "Write Review" on our website to verify your service. Never displayed publicly.', 60, y + 76);
+
+        doc.save(`NEELA_Receipt_${item.id}.pdf`);
+      }
+
+      async function lookupRequest(rawId, rawToken) {
+        const code = String(rawId || '').trim().toUpperCase();
+        const trackingToken = String(rawToken || document.getElementById('track-token-input').value || '').trim().toUpperCase();
+        const out = document.getElementById('track-result');
+        if (!code || !trackingToken) {
+          showToast('Please enter both your Request ID and Private Tracking Token.', 'error');
+          return;
+        }
+        out.classList.remove('hidden');
+        out.innerHTML = `<div class="p-4 text-xs text-zinc-400">Verifying securely with backend API...</div>`;
+        try {
+          const { type, booking: found } = await apiFetch('/api/public/track', {
+            method: 'POST',
+            body: JSON.stringify({ requestCode: code, trackingToken })
+          });
+          const title = type === 'event' ? `${found.eventType} — ${found.clientName}` : `${found.category} — ${found.brandName}`;
+          const sub = type === 'event' ? `${found.venue} • ${found.eventDate} • ${found.guests} Guests` : `${found.locations} • Starts ${found.startDate} (${found.durationDays} days)`;
+          const statusColor = found.approvalStatus === 'Approved' ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+            : found.approvalStatus === 'Rejected' ? 'bg-red-500/15 text-red-400 border-red-500/30'
+            : 'bg-amber-500/15 text-amber-400 border-amber-500/30';
+
+          let actionHtml = '';
+          if (found.approvalStatus === 'Pending') {
+            actionHtml = `<div class="mt-4 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200"><strong>Awaiting Admin Approval:</strong> Payment is locked until Admin approves your quote.</div>`;
+          } else if (found.approvalStatus === 'Rejected') {
+            actionHtml = `<div class="mt-4 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-200"><strong>Request Declined:</strong> Please contact our team on WhatsApp for assistance.</div>`;
+          } else if (found.paymentStatus === 'Ready to Pay') {
+            actionHtml = `
+              <div class="mt-4 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div class="text-xs font-bold uppercase text-emerald-400">Approved &amp; Ready for Payment</div>
+                  <div class="text-sm text-white mt-0.5">Final Quote: <strong class="text-lg">${fmtINR(found.approvedQuote)}</strong> <span class="text-xs text-zinc-400">(50% Advance: ${fmtINR(Math.round(found.approvedQuote / 2))})</span></div>
+                </div>
+                <button id="open-pay-btn" type="button" class="min-h-[44px] px-6 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs uppercase tracking-widest shrink-0">Submit Payment UTR</button>
+              </div>`;
+          } else if (found.paymentStatus === 'Verification Pending') {
+            actionHtml = `<div class="mt-4 p-4 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs text-sky-200"><strong>Payment Reference Submitted:</strong> Waiting for Admin to verify your payment. Once verified, your PDF Receipt &amp; Registration Number will appear here.</div>`;
+          } else {
+            actionHtml = `
+              <div class="mt-4 p-5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-300">
+                  <span><strong>✓ Payment Verified (${esc(found.paymentStatus)})</strong> &bull; Quote: ${fmtINR(found.approvedQuote)}</span>
+                  <span class="font-mono bg-black/40 px-2.5 py-1 rounded">Payment Verified</span>
+                </div>
+                <div class="p-3.5 rounded-xl bg-black/40 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="text-[11px] text-zinc-400 uppercase tracking-wider">Private Review Registration Number</div>
+                    <div class="font-mono text-base font-bold text-amber-400 mt-0.5">${esc(found.registrationNo || 'Issued')}</div>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button id="download-pdf-btn" type="button" class="min-h-[40px] px-4 py-2 rounded-lg bg-[#ff5500] hover:bg-[#ff6e26] text-white text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
+                      <i data-lucide="file-down" class="w-4 h-4"></i> Download PDF Receipt
+                    </button>
+                    <button id="go-review-btn" type="button" class="min-h-[40px] px-4 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-bold uppercase tracking-wider">Write Review &rarr;</button>
+                  </div>
+                </div>
+              </div>`;
+          }
+
+          out.innerHTML = `
+            <div class="p-5 sm:p-6 rounded-2xl bg-[#18181d] border border-white/10">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span class="font-mono text-xs text-[#ff5500] font-bold">${esc(found.id)}</span>
+                  <h4 class="text-base sm:text-lg font-bold text-white mt-0.5">${esc(title)}</h4>
+                  <p class="text-xs text-zinc-400 mt-0.5">${esc(sub)}</p>
+                </div>
+                <span class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${statusColor}">${esc(found.approvalStatus)}</span>
+              </div>
+              ${actionHtml}
+            </div>`;
+          if (window.lucide) lucide.createIcons();
+
+          const payBtn = document.getElementById('open-pay-btn');
+          if (payBtn) {
+            payBtn.addEventListener('click', () => {
+              document.getElementById('pay-req-id').value = found.id;
+              document.getElementById('pay-amount').value = Math.round(found.approvedQuote / 2);
+              document.getElementById('pay-summary').innerHTML = `
+                <div class="flex justify-between"><span class="text-zinc-400">Request ID</span><span class="font-mono font-bold text-white">${esc(found.id)}</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">Approved Quote</span><span class="font-bold text-white">${fmtINR(found.approvedQuote)}</span></div>
+                <div class="flex justify-between"><span class="text-zinc-400">50% Advance</span><span class="font-bold text-emerald-400">${fmtINR(Math.round(found.approvedQuote / 2))}</span></div>`;
+              document.getElementById('payment-modal').classList.remove('hidden');
+            });
+          }
+          const pdfBtn = document.getElementById('download-pdf-btn');
+          if (pdfBtn) pdfBtn.addEventListener('click', () => downloadReceiptPDF(found, type));
+          const revBtn = document.getElementById('go-review-btn');
+          if (revBtn) revBtn.addEventListener('click', () => { navigateTo('write-review'); document.getElementById('reg-input').value = found.registrationNo || ''; });
+        } catch (err) {
+          out.innerHTML = `<div class="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-sm">${esc(err.message)}</div>`;
+        }
+      }
+
+      document.getElementById('track-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        lookupRequest(
+          document.getElementById('track-input').value,
+          document.getElementById('track-token-input').value
+        );
+      });
+      document.getElementById('pay-close').addEventListener('click', () => document.getElementById('payment-modal').classList.add('hidden'));
+
+      document.getElementById('confirm-pay-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const requestCode = document.getElementById('pay-req-id').value;
+        const amountInr = Number(document.getElementById('pay-amount').value);
+        const utrReference = document.getElementById('pay-utr').value.trim();
+        try {
+          const res = await apiFetch('/api/public/payments/submit', {
+            method: 'POST',
+            body: JSON.stringify({ requestCode, trackingToken: document.getElementById('track-token-input').value.trim().toUpperCase(), utrReference })
+          });
+          document.getElementById('payment-modal').classList.add('hidden');
+          document.getElementById('pay-utr').value = '';
+          showToast(res.message);
+          lookupRequest(requestCode);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      // Verified-Only Review Gate -> MySQL API
+      document.getElementById('verify-reg-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('reg-error');
+        errBox.classList.add('hidden');
+        const regNo = document.getElementById('reg-input').value.trim().toUpperCase();
+        try {
+          const res = await apiFetch('/api/public/registrations/verify', {
+            method: 'POST',
+            body: JSON.stringify({ registrationNumber: regNo })
+          });
+          document.getElementById('reg-verify-box').classList.add('hidden');
+          document.getElementById('review-form').classList.remove('hidden');
+          document.getElementById('verified-reg-hidden').value = regNo;
+          currentReviewToken = res.reviewToken || '';
+          document.getElementById('rev-name').value = '';
+          document.getElementById('rev-service').value = res.serviceType || 'Event Management';
+          document.getElementById('rev-event').value = res.eventTitle || '';
+          showToast('Registration verified! You can now submit your review.');
+        } catch (err) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('change-reg-btn').addEventListener('click', () => {
+        currentReviewToken = '';
+        document.getElementById('review-form').classList.add('hidden');
+        document.getElementById('reg-verify-box').classList.remove('hidden');
+      });
+
+      const starLabels = ['', '1 / 5 Poor', '2 / 5 Fair', '3 / 5 Good', '4 / 5 Very Good', '5 / 5 Excellent'];
+      function setStars(val) {
+        document.getElementById('rating-value').value = val;
+        document.getElementById('star-label').textContent = starLabels[val];
+        document.querySelectorAll('#star-picker .star-btn').forEach(b => {
+          const s = Number(b.dataset.star);
+          b.classList.toggle('text-amber-400', s <= val);
+          b.classList.toggle('text-zinc-600', s > val);
+        });
+      }
+      document.querySelectorAll('#star-picker .star-btn').forEach(btn => btn.addEventListener('click', () => setStars(Number(btn.dataset.star))));
+
+      document.getElementById('review-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        try {
+          const res = await apiFetch('/api/public/reviews', {
+            method: 'POST',
+            body: JSON.stringify({
+              registrationNumber: fd.get('regNo'),
+              reviewToken: currentReviewToken,
+              clientName: fd.get('reviewerName'),
+              serviceType: fd.get('serviceType'),
+              eventTitle: fd.get('eventTitle'),
+              rating: Number(fd.get('rating') || 5),
+              comment: fd.get('comment')
+            })
+          });
+          e.target.reset(); setStars(5); currentReviewToken = '';
+          document.getElementById('review-form').classList.add('hidden');
+          document.getElementById('reg-verify-box').classList.remove('hidden');
+          document.getElementById('reg-input').value = '';
+          showToast(res.message);
+          navigateTo('portfolio');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+
+      loadSettings();
+      const initHash = (window.location.hash || '').replace('#/', '').trim();
+      navigateTo(VALID_ROUTES.includes(initHash) ? initHash : 'home');
+      if (window.lucide) lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>
