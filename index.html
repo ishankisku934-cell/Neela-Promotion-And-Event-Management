@@ -777,7 +777,9 @@
 
   <script>
     (function () {
-      const API_BASE = ((window.NEELA_CONFIG && window.NEELA_CONFIG.API_BASE_URL) || '').replace(/\/$/, '');
+      const CLOUDFLARE_TUNNEL_URL = 'https://cleveland-pda-rail-getting.trycloudflare.com';
+      const _cfgApi = ((window.NEELA_CONFIG && window.NEELA_CONFIG.API_BASE_URL) || '').trim().replace(/\/+$/, '');
+      const API_BASE = (!_cfgApi || _cfgApi === 'https://api.neela.in') ? CLOUDFLARE_TUNNEL_URL : _cfgApi;
       const VALID_ROUTES = ['home', 'portfolio', 'event-booking', 'neela-promotion', 'track-pay', 'write-review'];
 
       let liveSettings = {
@@ -790,7 +792,6 @@
         officeInfo: 'Salt Lake, Kolkata • 10 AM – 9 PM'
       };
       let portfolioItems = [];
-      let currentReviewToken = '';
       let currentFilter = 'all';
 
       function esc(str) {
@@ -1217,8 +1218,7 @@
           document.getElementById('reg-verify-box').classList.add('hidden');
           document.getElementById('review-form').classList.remove('hidden');
           document.getElementById('verified-reg-hidden').value = regNo;
-          currentReviewToken = res.reviewToken || '';
-          document.getElementById('rev-name').value = '';
+          document.getElementById('rev-name').value = res.suggestedName || '';
           document.getElementById('rev-service').value = res.serviceType || 'Event Management';
           document.getElementById('rev-event').value = res.eventTitle || '';
           showToast('Registration verified! You can now submit your review.');
@@ -1229,7 +1229,6 @@
       });
 
       document.getElementById('change-reg-btn').addEventListener('click', () => {
-        currentReviewToken = '';
         document.getElementById('review-form').classList.add('hidden');
         document.getElementById('reg-verify-box').classList.remove('hidden');
       });
@@ -1254,7 +1253,6 @@
             method: 'POST',
             body: JSON.stringify({
               registrationNumber: fd.get('regNo'),
-              reviewToken: currentReviewToken,
               clientName: fd.get('reviewerName'),
               serviceType: fd.get('serviceType'),
               eventTitle: fd.get('eventTitle'),
@@ -1262,7 +1260,7 @@
               comment: fd.get('comment')
             })
           });
-          e.target.reset(); setStars(5); currentReviewToken = '';
+          e.target.reset(); setStars(5);
           document.getElementById('review-form').classList.add('hidden');
           document.getElementById('reg-verify-box').classList.remove('hidden');
           document.getElementById('reg-input').value = '';
